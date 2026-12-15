@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ziply Butte Daily Splicing Report</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0;padding:12px;background:#f5f5f5;color:#222;}
+.container{max-width:600px;margin:0 auto;background:white;border-radius:12px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+h1{text-align:center;color:#1F4E79;font-size:22px;margin:8px 0;}
+.subtitle{text-align:center;color:#555;font-size:14px;margin-bottom:16px;}
+h2{color:#1F4E79;font-size:18px;border-bottom:2px solid #1F4E79;padding-bottom:4px;margin:20px 0 10px;}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px;}
+input,textarea,select{width:100%;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:8px;background:#fff;box-sizing:border-box;}
+textarea{min-height:80px;}
+.row{display:flex;gap:10px;}.row>div{flex:1;}
+.photo-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.photo-preview img{width:100px;height:100px;object-fit:cover;border-radius:8px;}
+button,.btn{display:block;width:100%;padding:14px;font-size:16px;font-weight:600;border:none;border-radius:8px;margin:10px 0;cursor:pointer;}
+.btn-primary{background:#1F4E79;color:white;}
+.btn-secondary{background:#e0e0e0;color:#333;}
+.btn-success{background:#2e7d32;color:white;}
+.hidden{display:none;}
+.report-output{background:white;padding:16px;border-radius:12px;margin-top:20px;}
+.report-output img{max-width:100%;height:auto;margin:8px 0;border-radius:8px;}
+@media print{body{background:white;}.no-print{display:none!important;}}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Daily Splicing Report</h1>
+<div class="subtitle">Aecon Ziply Fiber — Butte, Montana<br>Splicing Only</div>
+<form id="reportForm">
+<h2>Project Information</h2>
+<div class="row"><div><label>Date</label><input type="date" id="date" required></div><div><label>Report No.</label><input type="text" id="reportNo" placeholder="e.g. 001"></div></div>
+<label>Prepared By</label><input type="text" id="preparedBy" required>
+<label>Shift / Hours</label><input type="text" id="shift" placeholder="e.g. 7:00–3:30">
+<label>Work Location(s)</label><input type="text" id="location" placeholder="Vault / Pedestal / Street / Area">
+<h2>Weather</h2>
+<div class="row"><div><label>Temperature</label><input type="text" id="temp" placeholder="e.g. 32°F"></div><div><label>Conditions</label><input type="text" id="conditions" placeholder="Clear / Rain / Snow"></div></div>
+<label>Impact on Splicing</label><select id="impact"><option value="None">None</option><option value="Minor">Minor</option><option value="Major">Major</option></select>
+<h2>Crew</h2>
+<div class="row"><div><label>Splicers (count)</label><input type="number" id="splicers" min="0"></div><div><label>Helpers (count)</label><input type="number" id="helpers" min="0"></div></div>
+<label>Total Crew Hours</label><input type="number" id="crewHours" min="0" step="0.5">
+<h2>Splicing Work Completed Today</h2>
+<textarea id="workCompleted" placeholder="Describe locations, cable counts, splice types, and progress."></textarea>
+<h2>Splicing Quantities (Today)</h2>
+<label>Individual Fiber Splices</label><input type="number" id="fiberSplices" min="0">
+<label>Ribbon Splices</label><input type="number" id="ribbonSplices" min="0">
+<label>Closures / Enclosures Completed</label><input type="number" id="closures" min="0">
+<label>Cables Prepped / Opened</label><input type="number" id="cables" min="0">
+<label>OTDR Tests Performed</label><input type="number" id="otdr" min="0">
+<label>Power Meter / Loss Tests</label><input type="number" id="powerMeter" min="0">
+<h2>Progress Photos</h2>
+<label>Add Photos (from camera or gallery)</label>
+<input type="file" id="photos" accept="image/*" multiple>
+<div class="photo-preview" id="photoPreview"></div>
+<div id="photoCaptions"></div>
+<h2>Issues, Delays & Safety</h2>
+<textarea id="issues" placeholder="Cable issues, access problems, weather, equipment, safety, etc."></textarea>
+<h2>Plan for Tomorrow</h2>
+<textarea id="tomorrow" placeholder="What will be worked on tomorrow?"></textarea>
+<button type="button" class="btn btn-primary" id="btnGenerate">Generate Report</button>
+</form>
+<div id="reportOutput" class="report-output hidden"></div>
+<div id="reportActions" class="hidden no-print" style="margin-top:10px;">
+<button type="button" id="btnBack" class="btn btn-secondary">Back to Form</button>
+<button type="button" id="btnPrint" class="btn btn-primary">Print / Save as PDF</button>
+<button type="button" id="btnDownload" class="btn btn-success">Download Report</button>
+</div>
+</div>
+<script>
+document.getElementById('date').valueAsDate = new Date();
+const photoInput = document.getElementById('photos');
+const preview = document.getElementById('photoPreview');
+const captionsDiv = document.getElementById('photoCaptions');
+photoInput.addEventListener('change', function(e) {
+  preview.innerHTML = ''; captionsDiv.innerHTML = '';
+  Array.from(e.target.files).forEach((file, i) => {
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      const img = document.createElement('img');
+      img.src = ev.target.result;
+      preview.appendChild(img);
+      const cap = document.createElement('input');
+      cap.type = 'text';
+      cap.placeholder = 'Caption for photo ' + (i+1);
+      cap.id = 'caption' + i;
+      cap.style.marginTop = '6px';
+      cap.style.width = '100%';
+      captionsDiv.appendChild(cap);
+    };
+    reader.readAsDataURL(file);
+  });
+});
+function generateReport() {
+  const data = {};
+  ['date','reportNo','preparedBy','shift','location','temp','conditions','impact','splicers','helpers','crewHours','workCompleted','fiberSplices','ribbonSplices','closures','cables','otdr','powerMeter','issues','tomorrow'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) data[id] = el.value;
+  });
+  let photosHtml = '';
+  const imgs = preview.querySelectorAll('img');
+  if (imgs.length === 0) photosHtml = '<p>No photos attached.</p>';
+  else imgs.forEach((img, i) => {
+    const capEl = document.getElementById('caption' + i);
+    const caption = capEl ? (capEl.value || 'No caption') : 'No caption';
+    photosHtml += '<img src="' + img.src + '" alt="Photo ' + (i+1) + '"><p><strong>Photo ' + (i+1) + ':</strong> ' + caption + '</p>';
+  });
+  const output = document.getElementById('reportOutput');
+  output.innerHTML = '<h1>Daily Splicing Report</h1><p style="text-align:center;color:#555;">Aecon Ziply Fiber — Butte, Montana | Splicing Only</p><h2>Project Information</h2><p><strong>Date:</strong> ' + (data.date||'—') + ' &nbsp;&nbsp; <strong>Report No.:</strong> ' + (data.reportNo||'—') + '</p><p><strong>Prepared By:</strong> ' + (data.preparedBy||'—') + '</p><p><strong>Shift / Hours:</strong> ' + (data.shift||'—') + '</p><p><strong>Location(s):</strong> ' + (data.location||'—') + '</p><h2>Weather</h2><p><strong>Temp:</strong> ' + (data.temp||'—') + ' &nbsp;&nbsp; <strong>Conditions:</strong> ' + (data.conditions||'—') + ' &nbsp;&nbsp; <strong>Impact:</strong> ' + (data.impact||'—') + '</p><h2>Crew</h2><p><strong>Splicers:</strong> ' + (data.splicers||0) + ' &nbsp;&nbsp; <strong>Helpers:</strong> ' + (data.helpers||0) + ' &nbsp;&nbsp; <strong>Total Hours:</strong> ' + (data.crewHours||0) + '</p><h2>Work Completed</h2><p>' + (data.workCompleted||'—').replace(/\n/g,'<br>') + '</p><h2>Quantities (Today)</h2><ul><li>Individual Fiber Splices: ' + (data.fiberSplices||0) + '</li><li>Ribbon Splices: ' + (data.ribbonSplices||0) + '</li><li>Closures / Enclosures: ' + (data.closures||0) + '</li><li>Cables Prepped: ' + (data.cables||0) + '</li><li>OTDR Tests: ' + (data.otdr||0) + '</li><li>Power Meter Tests: ' + (data.powerMeter||0) + '</li></ul><h2>Progress Photos</h2>' + photosHtml + '<h2>Issues, Delays & Safety</h2><p>' + (data.issues||'None').replace(/\n/g,'<br>') + '</p><h2>Plan for Tomorrow</h2><p>' + (data.tomorrow||'—').replace(/\n/g,'<br>') + '</p>';
+  output.classList.remove('hidden');
+  document.getElementById('reportActions').classList.remove('hidden');
+  document.getElementById('reportForm').classList.add('hidden');
+  output.scrollIntoView({behavior:'smooth'});
+}
+function backToForm() {
+  document.getElementById('reportOutput').classList.add('hidden');
+  document.getElementById('reportActions').classList.add('hidden');
+  document.getElementById('reportForm').classList.remove('hidden');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function downloadReport() {
+  const reportHtml = document.getElementById('reportOutput').innerHTML;
+  const fullHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Daily Splicing Report</title><style>body{font-family:-apple-system,sans-serif;margin:20px;} h1{color:#1F4E79;text-align:center;} h2{color:#1F4E79;border-bottom:2px solid #1F4E79;} img{max-width:100%;}</style></head><body>' + reportHtml + '</body></html>';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([fullHtml], {type:'text/html'}));
+  a.download = 'Ziply_Butte_Splicing_Report_' + (document.getElementById('date').value || 'report') + '.html';
+  a.click();
+  alert('Report downloaded. Open it from your Files or Downloads.');
+}
+document.getElementById('btnGenerate').addEventListener('click', generateReport);
+document.getElementById('btnBack').addEventListener('click', backToForm);
+document.getElementById('btnPrint').addEventListener('click', function(){ window.print(); });
+document.getElementById('btnDownload').addEventListener('click', downloadReport);
+</script>
+</body>
+</html>
